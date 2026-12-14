@@ -1,6 +1,8 @@
 # Example deployment: least-privilege socket proxy + generic watchdog.
 # Copy to docker-compose.yaml, adjust .env.watchdog, then:
-#   docker compose up -d --build
+#   docker compose up -d
+# (prebuilt image from GHCR; to build locally instead, replace `image:`
+# with `build: .` and drop any image: line — see README "Build".)
 #
 # Network note: `socket-access` is internal. Only docker-watchdog and
 # docker-socket-proxy join it, and the proxy additionally checks the
@@ -52,7 +54,7 @@ services:
     logging: *default-logging
 
   docker-watchdog:
-    build: ./watchdog
+    image: ghcr.io/gythialy/docker-watchdog:latest
     container_name: docker-watchdog
     restart: unless-stopped
     depends_on:

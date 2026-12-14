@@ -48,7 +48,8 @@ commands in them.
 │   ├── freshdock.sh         observe-mode example: container status only
 │   └── example.sh.template  skeleton for new targets
 ├── docker-compose.example.yaml
-└── .env.watchdog.example    copy to .env.watchdog (chmod 600)
+├── .env.watchdog.example    copy to .env.watchdog (chmod 600)
+└── LICENSE                  MIT
 ```
 
 ## Target contract
@@ -120,12 +121,17 @@ against a threshold produces false downs on long-lived containers.
    watchdog may restart (comma-separated). This value is interpolated
    into the proxy allowlist at `docker compose` time.
 
-3. Start:
+3. Start (prebuilt image, no build on the host):
 
    ```sh
    cp docker-compose.example.yaml docker-compose.yaml
-   docker compose up -d --build
+   docker compose up -d
    ```
+
+   The watchdog image is published to GHCR as
+   `ghcr.io/gythialy/docker-watchdog` (`latest` and `vX.Y.Z`). To build
+   locally instead, replace `image:` with `build: .` in
+   `docker-compose.yaml` and run `docker compose up -d --build`.
 
 4. Verify:
 
@@ -136,9 +142,27 @@ against a threshold produces false downs on long-lived containers.
    ```
 
 Adding a target: copy `targets/example.sh.template` to `targets/<name>.sh`,
-add its push URL to `.env.watchdog`, rebuild `docker-watchdog`. The proxy
-needs a rebuild only when a new container must become restartable
-(`RESTART_ALLOW` change).
+add its push URL to `.env.watchdog`, rebuild and republish the image (see
+Build), then `docker compose pull && docker compose up -d` on the host.
+The proxy needs a restart only when a new container must become
+restartable (`RESTART_ALLOW` change).
+
+## Build and publish
+
+Images are built locally (never on the monitored host) and pushed to GHCR:
+
+```sh
+# multi-arch (amd64 + arm64), push latest and the git tag
+docker buildx build --platform linux/amd64,linux/arm64 \
+  -t ghcr.io/gythialy/docker-watchdog:latest \
+  -t ghcr.io/gythialy/docker-watchdog:v1.0.0 \
+  --push .
+```
+
+CI has no build job by design: releases are cut from the maintainer
+workstation. Pin a version tag in production (`image: ...:v1.0.0`) rather
+than tracking `latest`, and bump it deliberately after verifying
+`--once` output on a test host.
 
 ## Proxy allowlist
 
@@ -151,6 +175,26 @@ needs a rebuild only when a new container must become restartable
 Caller identity is enforced twice: the proxy only listens on the internal
 `socket-access` network, and `-allowfrom` restricts the source subnet to
 that network. `version`, `ps`, `create`, `exec` return 403.
+
+## Configuration reference
+
+All runtime configuration is environment variables (compose `env_file`
+`.env.watchdog` for secrets, service `environment` for the rest):
+
+| Variable | Used by | Default |
+| --- | --- | --- |
+| `DOCKER_HOST` | core | `tcp://docker-socket-proxy:2375` |
+| `TICK_INTERVAL` | core loop tick, seconds | `30` |
+| `HTTP_TIMEOUT` | `fetch` helper, seconds | `10` |
+| `RESTART_ALLOW` | proxy allowlist interpolation (compose-time) | `cloudflared` |
+| `*_KUMA_PUSH_URL` | per-target push URLs in `.env.watchdog` | — |
+| `FAIL_THRESHOLD` | restart-mode targets: consecutive downs before restart | `2` |
+| `MAX_RESTARTS_PER_HOUR` | restart-mode targets | `2` |
+| `DRY_RUN=1` | cloudflared target: log restart intent, do not execute | off |
+| `RESTART_WAIT` | cloudflared target: post-restart ready poll, seconds | `90` |
+
+Per-target intervals (`TARGET_INTERVAL`) are declared inside each
+fragment; the core tick only bounds how often intervals are re-evaluated.
 
 ## Debugging
 
