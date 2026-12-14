@@ -1,3 +1,4 @@
 .env.watchdog
 .env
+docker-compose.yaml
 *.bak*
