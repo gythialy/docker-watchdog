@@ -1,0 +1,81 @@
+# Example deployment: least-privilege socket proxy + generic watchdog.
+# Copy to docker-compose.yaml, adjust .env.watchdog, then:
+#   docker compose up -d --build
+#
+# Network note: `socket-access` is internal. Only docker-watchdog and
+# docker-socket-proxy join it, and the proxy additionally checks the
+# caller subnet with -allowfrom. docker-watchdog also joins your
+# application network (nginx-proxy here) because its checks talk to
+# cloudflared / origin services by name; drop that membership if your
+# targets are reachable over socket-access alone.
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: 10M
+    max-file: "5"
+
+services:
+  docker-socket-proxy:
+    image: ghcr.io/wollomatic/socket-proxy:1.6.0
+    container_name: docker-socket-proxy
+    # Rootless on purpose: the docker group (998) is enough to read the
+    # socket; nothing in this container needs real root.
+    user: "65534:65534"
+    group_add:
+      - "998"
+    restart: unless-stopped
+    # Allowlist:
+    #   GET  _ping, container inspect (any container, only reachable
+    #        from the internal socket-access network)
+    #   POST restart, restricted to ${RESTART_ALLOW}
+    # Everything else (create/exec/ps/version/other methods) is refused.
+    command:
+      - -listenip
+      - 0.0.0.0
+      - -proxyport
+      - "2375"
+      - -socketpath
+      - /var/run/docker.sock
+      - -allowfrom
+      - 172.29.0.0/24
+      - -allowGET
+      - '(/v[0-9.]+)?/(_ping|containers/[A-Za-z0-9][A-Za-z0-9_.-]*/json)'
+      - -allowPOST
+      - '(/v[0-9.]+)?/containers/${RESTART_ALLOW:-cloudflared}/restart'
+      - -loglevel
+      - INFO
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - socket-access
+    logging: *default-logging
+
+  docker-watchdog:
+    build: ./watchdog
+    container_name: docker-watchdog
+    restart: unless-stopped
+    depends_on:
+      - docker-socket-proxy
+    env_file:
+      - .env.watchdog
+    environment:
+      - TZ=Asia/Shanghai
+      - DOCKER_HOST=tcp://docker-socket-proxy:2375
+      - TICK_INTERVAL=30
+    networks:
+      - nginx-proxy
+      - socket-access
+    logging: *default-logging
+
+networks:
+  nginx-proxy:
+    external: true
+  # Dedicated path between the watchdog and the socket proxy. No other
+  # container joins it, so the proxy allowlist stays narrow.
+  socket-access:
+    name: socket-access
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.29.0.0/24

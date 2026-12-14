@@ -1,0 +1,15 @@
+# Copy to <name>.sh and adjust. Set KUMA_PUSH_URL in .env.watchdog env.
+TARGET_NAME="example"
+TARGET_CONTAINER="example-container"
+TARGET_MODE="observe"
+TARGET_INTERVAL=60
+
+check() {
+    line=$(inspect_state "$TARGET_CONTAINER") || line=""
+    [ -n "$line" ] || { printf "down inspect_failed\n"; return; }
+    set -- $line
+    case "$1" in
+        running) printf "up running\n" ;;
+        *) printf "down status=%s\n" "$1" ;;
+    esac
+}
