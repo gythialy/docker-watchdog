@@ -149,7 +149,7 @@ restartable (`RESTART_ALLOW` change).
 
 ## Build and publish
 
-Images are built locally (never on the monitored host) and pushed to GHCR:
+Images are built in GitHub Actions (never on the monitored host) and pushed to GHCR. A local multi-arch build works the same way:
 
 ```sh
 # multi-arch (amd64 + arm64), push latest and the git tag
@@ -159,10 +159,12 @@ docker buildx build --platform linux/amd64,linux/arm64 \
   --push .
 ```
 
-CI has no build job by design: releases are cut from the maintainer
-workstation. Pin a version tag in production (`image: ...:v1.0.0`) rather
-than tracking `latest`, and bump it deliberately after verifying
-`--once` output on a test host.
+CI builds the image on every push to `main` and on `v*` tags
+(`.github/workflows/docker-publish.yml`, multi-arch amd64+arm64, pushed
+to GHCR with the workflow token). Manual builds from a workstation remain
+supported with the command above. Pin a version tag in production
+(`image: ...:v1.0.0`) rather than tracking `latest`, and bump it
+deliberately after verifying `--once` output on a test host.
 
 ## Proxy allowlist
 
