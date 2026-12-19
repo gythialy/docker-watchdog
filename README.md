@@ -62,7 +62,8 @@ Each fragment is sourced by `watchdog.sh` and sets:
 | `TARGET_CONTAINER` | Docker container name to inspect (required) |
 | `TARGET_MODE` | `observe` (default) or `restart` |
 | `TARGET_INTERVAL` | Seconds between checks for this target (default 60) |
-| `KUMA_PUSH_URL` | Full kuma push URL for this target (optional) |
+| `KUMA_PUSH_URL` | Full push URL for this target (optional; kuma or Gatus external endpoint) |
+| `PUSH_TOKEN` | Bearer token for Gatus push mode (target sets it from its env; optional) |
 | `check STATE_DIR` | Prints `<up\|down\|pending> <msg>`; the `down`/`pending` distinction lets restart-mode targets separate "restartable" failures from "alert only" ones |
 | `restart_container reason` | Performs the restart; required in restart mode. Must treat HTTP 204 as success (Docker restart returns 204) |
 | `confirm_ok` | Optional; exit 0 when the target recovered after a restart |
@@ -190,6 +191,8 @@ All runtime configuration is environment variables (compose `env_file`
 | `HTTP_TIMEOUT` | `fetch` helper, seconds | `10` |
 | `RESTART_ALLOW` | proxy allowlist interpolation (compose-time) | `cloudflared` |
 | `*_KUMA_PUSH_URL` | per-target push URLs in `.env.watchdog` | — |
+| `PUSH_FORMAT` | push wire format: `kuma` (default) or `gatus` | `kuma` |
+| `*_PUSH_TOKEN` | per-target bearer tokens for `PUSH_FORMAT=gatus` | — |
 | `FAIL_THRESHOLD` | restart-mode targets: consecutive downs before restart | `2` |
 | `MAX_RESTARTS_PER_HOUR` | restart-mode targets | `2` |
 | `DRY_RUN=1` | cloudflared target: log restart intent, do not execute | off |
