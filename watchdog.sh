@@ -47,6 +47,14 @@ push() {
     url=$1; status=$2; msg=$3
     [ -n "$url" ] || return 0
     enc=$(printf "%s" "$msg" | jq -Rr @uri)
+    if [ "${PUSH_FORMAT:-kuma}" = "gatus" ]; then
+        ok=true
+        [ "$status" = "down" ] && ok=false
+        curl -fsS -m 8 --retry 3 --retry-delay 1 --retry-all-errors -o /dev/null \
+            -X POST -H "Authorization: Bearer ${PUSH_TOKEN:-}" "$url?success=$ok&error=$enc" 2>/dev/null \
+            || log "action=push_failed target=$TARGET_NAME status=$status"
+        return 0
+    fi
     curl -fsS -m 8 --retry 3 --retry-delay 1 --retry-all-errors -o /dev/null "$url?status=$status&msg=$enc&ping=" 2>/dev/null \
         || log "action=push_failed target=$TARGET_NAME status=$status"
 }
@@ -67,7 +75,7 @@ load_target() {
     f="$TARGETS_DIR/$1.sh"
     [ -f "$f" ] || { log "error=target_not_found target=$1"; exit 1; }
     TARGET_NAME=""; TARGET_CONTAINER=""; TARGET_MODE="observe"
-    TARGET_INTERVAL=60; KUMA_PUSH_URL=""
+    TARGET_INTERVAL=60; KUMA_PUSH_URL=""; PUSH_TOKEN=""
     check() { printf "down no_check_defined\n"; }
     restart_container() { log "action=skip reason=no_restart_defined target=$TARGET_NAME"; return 1; }
     confirm_ok() { return 0; }
