@@ -130,7 +130,7 @@ restart_budget_ok() {
     max=${MAX_RESTARTS_PER_HOUR:-2}
     touch "$STATE_DIR/restarts"
     now=$(date +%s)
-    awk -v cutoff=$((now - 3600)) "$1 >= cutoff" "$STATE_DIR/restarts" 2>/dev/null > "$STATE_DIR/restarts.tmp" || true
+    awk -v cutoff=$((now - 3600)) '$1 >= cutoff' "$STATE_DIR/restarts" 2>/dev/null > "$STATE_DIR/restarts.tmp" || true
     mv "$STATE_DIR/restarts.tmp" "$STATE_DIR/restarts"
     used=$(wc -l < "$STATE_DIR/restarts" | tr -d " ")
     [ "$used" -lt "$max" ]
